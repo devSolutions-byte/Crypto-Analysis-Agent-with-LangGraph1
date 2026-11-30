@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Crypto Analysis Agent — Console</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%AA%99%3C/text%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.9/purify.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<style>
+  :root{
+    --bg:#070b16; --bg2:#0b1222; --panel:rgba(18,26,46,.72); --panel-solid:#0f1830;
+    --stroke:rgba(120,140,190,.16); --stroke-strong:rgba(120,140,190,.30);
+    --text:#e8edf8; --muted:#8b98b8; --faint:#5e6b8c;
+    --brand:#5b8cff; --brand2:#8f6bff; --accent:#22d3ee;
+    --up:#2bd98b; --down:#ff5d6c; --warn:#ffb020;
+    --user:#2a6cf6; --radius:16px; --radius-sm:10px;
+    --shadow:0 18px 50px -20px rgba(0,0,0,.65);
+    --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+    --sans:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;font-family:var(--sans);color:var(--text);
+    background:
+      radial-gradient(1200px 700px at 85% -10%, rgba(91,140,255,.16), transparent 60%),
+      radial-gradient(900px 600px at -5% 10%, rgba(143,107,255,.14), transparent 55%),
+      radial-gradient(700px 500px at 50% 120%, rgba(34,211,238,.10), transparent 60%),
+      var(--bg);
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--brand)}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:var(--stroke-strong);border-radius:20px;border:2px solid transparent;background-clip:padding-box}
+  ::-webkit-scrollbar-thumb:hover{background:rgba(120,140,190,.45);background-clip:padding-box}
+
+  /* ---------- Layout ---------- */
+  .app{display:flex;flex-direction:column;height:100vh;height:100dvh}
+  header.topbar{
+    display:flex;align-items:center;gap:14px;padding:12px 20px;
+    border-bottom:1px solid var(--stroke);
+    background:linear-gradient(180deg,rgba(10,15,30,.9),rgba(10,15,30,.55));
+    backdrop-filter:blur(12px);position:sticky;top:0;z-index:20;flex-wrap:wrap;
+  }
+  .logo{display:flex;align-items:center;gap:12px;min-width:0}
+  .logo .mark{
+    width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:22px;
+    background:linear-gradient(135deg,var(--brand),var(--brand2));
+    box-shadow:0 8px 24px -8px var(--brand);flex:none;
+  }
+  .logo h1{font-size:15px;margin:0;line-height:1.15;letter-spacing:.2px}
+  .logo .sub{font-size:11.5px;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .chip{
+    font-size:10.5px;font-weight:600;letter-spacing:.3px;padding:3px 8px;border-radius:999px;
+    border:1px solid var(--stroke-strong);color:var(--muted);background:rgba(120,140,190,.07);white-space:nowrap;
+  }
+  .spacer{flex:1 1 auto}
+  .status{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--faint);box-shadow:0 0 0 0 rgba(43,217,139,.5)}
+  .dot.online{background:var(--up);animation:pulse 2.2s infinite}
+  .dot.busy{background:var(--warn)}
+  .dot.err{background:var(--down)}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(43,217,139,.45)}70%{box-shadow:0 0 0 7px rgba(43,217,139,0)}100%{box-shadow:0 0 0 0 rgba(43,217,139,0)}}
+  .btn{
+    font:inherit;font-size:12.5px;font-weight:600;color:var(--text);cursor:pointer;
+    border:1px solid var(--stroke-strong);background:rgba(120,140,190,.08);
+    padding:8px 13px;border-radius:10px;display:inline-flex;align-items:center;gap:7px;transition:.15s;
+  }
+  .btn:hover{background:rgba(120,140,190,.16);border-color:var(--brand)}
+  .btn:active{transform:translateY(1px)}
+  .btn.ghost{background:transparent}
+
+  main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;padding:18px;min-height:0;overflow:hidden}
+
+  /* ---------- Chat ---------- */
+  .chat{
+    display:flex;flex-direction:column;min-height:0;border:1px solid var(--stroke);
+    border-radius:var(--radius);background:var(--panel);backdrop-filter:blur(10px);box-shadow:var(--shadow);overflow:hidden;
+  }
+  .chat .scroll{flex:1;overflow-y:auto;padding:22px 22px 8px;scroll-behavior:smooth}
+  .msg{display:flex;gap:12px;margin-bottom:20px;animation:rise .35s ease both}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .msg .av{
+    width:34px;height:34px;border-radius:10px;flex:none;display:grid;place-items:center;font-size:17px;
+    border:1px solid var(--stroke-strong);
+  }
+  .msg.user{flex-direction:row-reverse}
+  .msg.user .av{background:linear-gradient(135deg,#2a6cf6,#4f46e5);border:none}
+  .msg.agent .av{background:linear-gradient(135deg,#0e1b33,#132548)}
+  .bubble{
+    max-width:min(760px,86%);padding:13px 16px;border-radius:14px;line-height:1.6;font-size:14.5px;
+    border:1px solid var(--stroke);background:rgba(13,20,38,.6);
+  }
+  .msg.user .bubble{background:linear-gradient(135deg,rgba(42,108,246,.22),rgba(79,70,229,.18));border-color:rgba(91,140,255,.35)}
+  .bubble.markdown p{margin:.4em 0}
+  .bubble.markdown p:first-child{margin-top:0}
+  .bubble.markdown p:last-child{margin-bottom:0}
+  .bubble.markdown strong{color:#fff}
+  .bubble.markdown ul,.bubble.markdown ol{margin:.4em 0;padding-left:1.2em}
+  .bubble.markdown li{margin:.2em 0}
+  .bubble.markdown a{text-decoration:none;border-bottom:1px solid rgba(91,140,255,.5)}
+  .bubble.markdown a:hover{border-bottom-color:var(--brand)}
+  .bubble.markdown code{font-family:var(--mono);font-size:.88em;background:rgba(120,140,190,.14);padding:1px 6px;border-radius:6px}
+  .bubble.markdown pre{background:#070d1c;border:1px solid var(--stroke);border-radius:10px;padding:12px;overflow:auto}
+  .bubble.markdown h1,.bubble.markdown h2,.bubble.markdown h3{font-size:15px;margin:.6em 0 .3em}
+  .bubble.markdown table{border-collapse:collapse;width:100%;font-size:13px;margin:.4em 0}
+  .bubble.markdown th,.bubble.markdown td{border:1px solid var(--stroke);padding:6px 9px;text-align:left}
+  .meta{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:11px;color:var(--faint)}
+  .meta .mini{cursor:pointer;color:var(--faint);background:none;border:none;font:inherit;padding:0;display:inline-flex;gap:4px;align-items:center}
+  .meta .mini:hover{color:var(--muted)}
+
+  /* ReAct tool timeline */
+  .trace{display:flex;flex-direction:column;gap:8px;margin:10px 0 2px;max-width:min(760px,86%)}
+  .trace .step{
+    display:flex;align-items:flex-start;gap:10px;font-size:12.5px;padding:9px 12px;border-radius:12px;
+    border:1px solid var(--stroke);background:rgba(10,16,32,.5);animation:rise .3s ease both;
+  }
+  .trace .ic{width:22px;height:22px;border-radius:7px;flex:none;display:grid;place-items:center;font-size:12px;margin-top:1px}
+  .step.call .ic{background:rgba(143,107,255,.18);color:#c3b4ff}
+  .step.result .ic{background:rgba(34,211,238,.16);color:#7fe9f7}
+  .step.think .ic{background:rgba(91,140,255,.16);color:#a9c2ff}
+  .trace .step b{color:var(--text);font-weight:600}
+  .trace code{font-family:var(--mono);font-size:11.5px;color:var(--accent);background:rgba(34,211,238,.08);padding:1px 6px;border-radius:6px}
+  .trace .body{min-width:0}
+  .trace details{margin-top:5px}
+  .trace summary{cursor:pointer;color:var(--muted);font-size:11.5px;user-select:none}
+  .trace pre{font-family:var(--mono);font-size:11px;color:var(--muted);background:#060b18;border:1px solid var(--stroke);
+    border-radius:8px;padding:9px;margin:6px 0 0;max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+
+  .thinking{display:inline-flex;gap:5px;align-items:center;padding:10px 14px}
+  .thinking i{width:7px;height:7px;border-radius:50%;background:var(--brand);display:inline-block;animation:bounce 1.3s infinite ease-in-out}
+  .thinking i:nth-child(2){animation-delay:.18s;background:var(--brand2)}
+  .thinking i:nth-child(3){animation-delay:.36s;background:var(--accent)}
+  @keyframes bounce{0%,80%,100%{transform:scale(.5);opacity:.4}40%{transform:scale(1);opacity:1}}
+
+  /* empty state */
+  .empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:16px;color:var(--muted);padding:20px}
+  .empty .big{font-size:52px}
+  .empty h2{color:var(--text);margin:0;font-size:20px}
+  .empty p{margin:0;max-width:440px;font-size:13.5px;line-height:1.6}
+  .suggest{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;max-width:560px}
+  .suggest button{
+    font:inherit;font-size:12.5px;color:var(--text);cursor:pointer;text-align:left;
+    border:1px solid var(--stroke-strong);background:rgba(120,140,190,.06);padding:10px 13px;border-radius:12px;transition:.15s;max-width:260px}
+  .suggest button:hover{border-color:var(--brand);background:rgba(91,140,255,.12);transform:translateY(-1px)}
+
+  /* composer */
+  .composer{border-top:1px solid var(--stroke);padding:14px 16px;background:rgba(8,12,24,.5)}
+  .composer form{display:flex;gap:10px;align-items:flex-end;
+    border:1px solid var(--stroke-strong);background:var(--panel-solid);border-radius:14px;padding:8px 8px 8px 14px;transition:.15s}
+  .composer form:focus-within{border-color:var(--brand);box-shadow:0 0 0 3px rgba(91,140,255,.15)}
+  .composer textarea{
+    flex:1;background:none;border:none;color:var(--text);font:inherit;font-size:14.5px;resize:none;
+    max-height:160px;min-height:24px;line-height:1.5;padding:6px 0;outline:none}
+  .composer textarea::placeholder{color:var(--faint)}
+  .send{
+    width:40px;height:40px;border-radius:11px;border:none;cursor:pointer;flex:none;display:grid;place-items:center;
+    background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;transition:.15s}
+  .send:hover{filter:brightness(1.1)}
+  .send:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.4)}
+  .composer .hint{display:flex;justify-content:space-between;margin-top:7px;font-size:11px;color:var(--faint);padding:0 4px}
+
+  /* ---------- Sidebar ---------- */
+  aside{display:flex;flex-direction:column;gap:16px;min-height:0;overflow-y:auto;padding-right:2px}
+  .card{border:1px solid var(--stroke);border-radius:var(--radius);background:var(--panel);backdrop-filter:blur(10px);box-shadow:var(--shadow)}
+  .card h3{margin:0;padding:14px 16px;font-size:12.5px;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);
+    border-bottom:1px solid var(--stroke);display:flex;align-items:center;gap:8px}
+  .card .body{padding:14px 16px}
+
+  .lookup{display:flex;gap:8px}
+  .lookup input{flex:1;background:var(--panel-solid);border:1px solid var(--stroke-strong);color:var(--text);
+    font:inherit;font-size:13px;text-transform:uppercase;letter-spacing:1px;padding:9px 12px;border-radius:10px;outline:none}
+  .lookup input:focus{border-color:var(--brand)}
+  .lookup button{flex:none}
+  .quote{margin-top:14px;display:none}
+  .quote.show{display:block;animation:rise .3s ease both}
+  .quote .price{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+  .quote .sym{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.5px}
+  .quote .chg{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;padding:3px 9px;border-radius:999px;margin-top:4px}
+  .chg.up{color:var(--up);background:rgba(43,217,139,.12)}
+  .chg.down{color:var(--down);background:rgba(255,93,108,.12)}
+  .quote .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+  .quote .grid div{background:rgba(10,16,32,.5);border:1px solid var(--stroke);border-radius:10px;padding:9px 11px}
+  .quote .grid span{display:block;font-size:10.5px;color:var(--faint);text-transform:uppercase;letter-spacing:.4px}
+  .quote .grid b{font-size:14px;font-variant-numeric:tabular-nums}
+  .state{font-size:12.5px;color:var(--muted);margin-top:12px}
+  .state.err{color:var(--down)}
+
+  .presets{display:flex;flex-direction:column;gap:9px}
+  .presets button{font:inherit;font-size:12.5px;color:var(--text);text-align:left;cursor:pointer;line-height:1.4;
+    border:1px solid var(--stroke-strong);background:rgba(120,140,190,.06);padding:11px 13px;border-radius:11px;transition:.15s;display:flex;gap:10px;align-items:flex-start}
+  .presets button:hover{border-color:var(--brand);background:rgba(91,140,255,.1)}
+  .presets button span{font-size:15px;line-height:1.1;flex:none}
+
+  .graph-wrap{text-align:center}
+  .graph-wrap img{max-width:100%;border-radius:10px;border:1px solid var(--stroke);background:#fff;padding:8px}
+  .graph-wrap .cap{font-size:11.5px;color:var(--faint);margin-top:8px}
+
+  /* responsive */
+  @media (max-width:1000px){
+    main{grid-template-columns:1fr;overflow:auto}
+    aside{order:-1;overflow:visible}
+    .chat{min-height:62vh}
+  }
+  @media (max-width:560px){
+    main{padding:12px;gap:12px}
+    header.topbar{padding:10px 14px}
+    .logo .sub .chip:nth-child(n+3){display:none}
+    .bubble,.trace{max-width:100%}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="logo">
+      <div class="mark">🪙</div>
+      <div>
+        <h1>Crypto Analysis Agent</h1>
+        <div class="sub">
+          <span class="chip">LangGraph</span>
+          <span class="chip">Mistral</span>
+          <span class="chip">ReAct + Memory</span>
+        </div>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <div class="status" title="État du serveur">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">Connexion…</span>
+    </div>
+    <button class="btn ghost" id="newChat" title="Nouvelle conversation (réinitialise la mémoire)">✦ Nouvelle conv.</button>
+  </header>
+
+  <main>
+    <!-- CHAT -->
+    <section class="chat">
+      <div class="scroll" id="scroll">
+        <div class="empty" id="empty">
+          <div class="big">🪙</div>
+          <h2>Teste ton agent crypto</h2>
+          <p>Pose une question sur n'importe quelle crypto. L'agent utilise ses outils (prix en direct, actualités, liste des cryptos) et tu vois chaque étape de son raisonnement <b>ReAct</b> en temps réel.</p>
+          <div class="suggest" id="suggest"></div>
+        </div>
+      </div>
+      <div class="composer">
+        <form id="form">
+          <textarea id="input" rows="1" placeholder="Ex : Donne-moi les données actuelles de BTC et explique les métriques clés…" autocomplete="off"></textarea>
+          <button class="send" id="send" type="submit" title="Envoyer (Entrée)" aria-label="Envoyer">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+          </button>
+        </form>
+        <div class="hint">
+          <span><b>Entrée</b> pour envoyer · <b>Maj+Entrée</b> pour un retour ligne</span>
+          <span id="threadLabel"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SIDEBAR -->
+    <aside>
+      <div class="card">
+        <h3>📈 Prix en direct</h3>
+        <div class="body">
+          <form class="lookup" id="lookupForm">
+            <input id="symInput" placeholder="BTC" maxlength="12" value="BTC" />
+            <button class="btn" type="submit">Voir</button>
+          </form>
+          <div class="quote" id="quote">
+            <div class="sym" id="qSym"></div>
+            <div class="price" id="qPrice"></div>
+            <div class="chg" id="qChg"></div>
+            <div class="grid">
+              <div><span>Plus haut (24h)</span><b id="qHigh">—</b></div>
+              <div><span>Plus bas (24h)</span><b id="qLow">—</b></div>
+              <div><span>Source</span><b id="qSrc">—</b></div>
+              <div><span>Date</span><b id="qDate">—</b></div>
+            </div>
+          </div>
+          <div class="state" id="lookupState"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>⚡ Questions rapides</h3>
+        <div class="body">
+          <div class="presets" id="presets"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>🧠 Graphe de l'agent</h3>
+        <div class="body graph-wrap">
+          <img src="/graph.png" alt="Schéma du graphe LangGraph" onerror="this.closest('.graph-wrap').innerHTML='<div class=&quot;cap&quot;>graph.png introuvable — lance <code>python app.py test</code> pour le générer.</div>'" />
+          <div class="cap">Boucle ReAct : <b>assistant</b> ⇄ <b>tools</b></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const $ = s => document.querySelector(s);
+  const scroll = $("#scroll"), empty = $("#empty");
+  const form = $("#form"), input = $("#input"), sendBtn = $("#send");
+  const statusDot = $("#statusDot"), statusText = $("#statusText");
+
+  // --- état / mémoire ---
+  const newThread = () => "web-" + Math.random().toString(36).slice(2,10);
+  let threadId = newThread();
+  let busy = false;
+  const threadLabel = $("#threadLabel");
+  const refreshThread = () => threadLabel.textContent = "🧵 " + threadId;
+  refreshThread();
+
+  // --- markdown sûr ---
+  if(window.marked) marked.setOptions({breaks:true, gfm:true});
+  function md(text){
+    const raw = window.marked ? marked.parse(text||"") : (text||"").replace(/</g,"&lt;");
+    const clean = window.DOMPurify ? DOMPurify.sanitize(raw, {ADD_ATTR:['target','rel']}) : raw;
+    return clean;
+  }
+  const esc = s => (s==null?"":String(s)).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+  function atBottom(){ return scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 120; }
+  function toBottom(force){ if(force||atBottom()) scroll.scrollTop = scroll.scrollHeight; }
+
+  function clearEmpty(){ if(empty && empty.parentNode){ empty.remove(); } }
+
+  // --- rendu d'un message ---
+  function addUser(text){
+    clearEmpty();
+    const el = document.createElement("div");
+    el.className = "msg user";
+    el.innerHTML = `<div class="av">🧑</div><div class="bubble">${esc(text).replace(/\n/g,"<br>")}</div>`;
+    scroll.appendChild(el);
+    toBottom(true);
+  }
+
+  // Un bloc agent = avatar + (trace ReAct) + (bulle réponse)
+  function addAgentBlock(){
+    clearEmpty();
+    const el = document.createElement("div");
+    el.className = "msg agent";
+    el.innerHTML = `<div class="av">🤖</div><div style="min-width:0;flex:1">
+        <div class="trace" data-trace></div>
+        <div class="bubble markdown" data-bubble><span class="thinking"><i></i><i></i><i></i></span></div>
+        <div class="meta" data-meta hidden><button class="mini" data-copy>⧉ Copier</button><span data-time></span></div>
+      </div>`;
+    scroll.appendChild(el);
+    toBottom(true);
+    return {
+      trace: el.querySelector("[data-trace]"),
+      bubble: el.querySelector("[data-bubble]"),
+      meta: el.querySelector("[data-meta]"),
+      time: el.querySelector("[data-time]"),
+      copy: el.querySelector("[data-copy]"),
+    };
+  }
+
+  const TOOL_LABEL = {
+    crypto_data_tool:  {ic:"📊", nice:"Données de marché"},
+    crypto_news_tool:  {ic:"📰", nice:"Actualités"},
+    crypto_list_tool:  {ic:"📋", nice:"Liste des cryptos"},
+  };
+
+  function addStep(trace, kind, html){
+    const step = document.createElement("div");
+    step.className = "step " + kind;
+    const ic = kind==="call" ? "⚙️" : kind==="result" ? "✓" : "💭";
+    step.innerHTML = `<div class="ic">${ic}</div><div class="body">${html}</div>`;
+    trace.appendChild(step);
+    toBottom();
+    return step;
+  }
+
+  // --- envoi ---
+  async function send(text){
+    text = (text||"").trim();
+    if(!text || busy) return;
+    busy = true; sendBtn.disabled = true;
+    addUser(text);
+    input.value = ""; autosize();
+    const ui = addAgentBlock();
+    setStatus("busy","L'agent travaille…");
+
+    let got = false;
+    try{
+      const res = await fetch("/api/chat/stream", {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({message:text, thread_id:threadId})
+      });
+      if(!res.ok || !res.body) throw new Error("HTTP "+res.status);
+
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      while(true){
+        const {value, done} = await reader.read();
+        if(done) break;
+        buf += dec.decode(value, {stream:true});
+        const parts = buf.split("\n\n");
+        buf = parts.pop();
+        for(const p of parts){
+          const line = p.split("\n").find(l=>l.startsWith("data:"));
+          if(!line) continue;
+          let ev; try{ ev = JSON.parse(line.slice(5).trim()); }catch(e){ continue; }
+          handle(ui, ev);
+          got = true;
+        }
+      }
+    }catch(err){
+      ui.bubble.innerHTML = `<span style="color:var(--down)">⚠️ Erreur de connexion : ${esc(err.message)}</span>`;
+      setStatus("err","Erreur");
+    }finally{
+      busy = false; sendBtn.disabled = false;
+      if(!got && !ui.bubble.textContent.trim()){
+        ui.bubble.innerHTML = `<span style="color:var(--down)">⚠️ Pas de réponse du serveur.</span>`;
+      }
+      checkHealth();
+      input.focus();
+    }
+  }
+
+  function handle(ui, ev){
+    if(ev.type === "status"){
+      // garde l'indicateur "thinking" tant qu'on n'a rien reçu d'autre
+      return;
+    }
+    if(ev.type === "tool_call"){
+      const t = TOOL_LABEL[ev.name] || {ic:"🔧", nice:ev.name};
+      const args = ev.args && Object.keys(ev.args).length
+        ? Object.entries(ev.args).map(([k,v])=>`<code>${esc(k)}=${esc(JSON.stringify(v))}</code>`).join(" ")
+        : "";
+      addStep(ui.trace, "call", `${t.ic} <b>${esc(t.nice)}</b> <span style="color:var(--faint)">appel de l'outil</span><br>${args}`);
+    }
+    else if(ev.type === "tool_result"){
+      const t = TOOL_LABEL[ev.name] || {ic:"🔧", nice:ev.name};
+      const body = esc(ev.content||"");
+      addStep(ui.trace, "result", `${t.ic} <b>${esc(t.nice)}</b> <span style="color:var(--faint)">a répondu</span>
+        <details><summary>voir les données brutes</summary><pre>${body}</pre></details>`);
+    }
+    else if(ev.type === "final"){
+      ui.bubble.innerHTML = md(ev.content);
+      ui.bubble.querySelectorAll("a").forEach(a=>{a.target="_blank";a.rel="noopener noreferrer";});
+      ui.meta.hidden = false;
+      ui.time.textContent = new Date().toLocaleTimeString();
+      ui.copy.onclick = ()=>{
+        navigator.clipboard.writeText(ev.content).then(()=>{ui.copy.textContent="✓ Copié";setTimeout(()=>ui.copy.textContent="⧉ Copier",1400);});
+      };
+      if(ev.thread_id) threadId = ev.thread_id, refreshThread();
+      setStatus("online","Prêt");
+      toBottom();
+    }
+    else if(ev.type === "error"){
+      ui.bubble.innerHTML = `<span style="color:var(--down)">⚠️ ${esc(ev.content)}</span>`;
+      setStatus("err","Erreur agent");
+    }
+  }
+
+  // --- statut serveur ---
+  function setStatus(cls, text){
+    statusDot.className = "dot " + (cls||"");
+    statusText.textContent = text;
+  }
+  async function checkHealth(){
+    try{
+      const r = await fetch("/api/presets");
+      if(r.ok){ if(!busy) setStatus("online","En ligne"); return true; }
+      throw 0;
+    }catch(e){ setStatus("err","Serveur injoignable"); return false; }
+  }
+
+  // --- composer ---
+  function autosize(){ input.style.height="auto"; input.style.height=Math.min(input.scrollHeight,160)+"px"; }
+  input.addEventListener("input", autosize);
+  input.addEventListener("keydown", e=>{
+    if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); form.requestSubmit(); }
+  });
+  form.addEventListener("submit", e=>{ e.preventDefault(); send(input.value); });
+
+  $("#newChat").addEventListener("click", ()=>{
+    if(busy) return;
+    threadId = newThread(); refreshThread();
+    scroll.innerHTML = "";
+    scroll.appendChild(empty);
+    buildSuggest();
+  });
+
+  // --- presets ---
+  const FALLBACK = {
+    "1":"Montre-moi cinq cryptomonnaies et leurs symboles",
+    "2":"Donne-moi les données actuelles de BTC et explique les métriques clés",
+    "3":"Donne-moi cinq articles récents sur Ethereum, avec titres et liens",
+    "4":"Compare BTC et ETH : données actuelles + 3 derniers titres. Lequel semble le plus fort à court terme ? Reste concis.",
+  };
+  const ICONS = {"1":"📋","2":"📊","3":"📰","4":"⚖️"};
+  let PRESETS = FALLBACK;
+
+  function buildSuggest(){
+    const s = $("#suggest"); if(!s) return;
+    s.innerHTML = "";
+    Object.entries(PRESETS).slice(0,4).forEach(([k,v])=>{
+      const b = document.createElement("button");
+      b.innerHTML = `${ICONS[k]||"💬"} ${esc(v)}`;
+      b.onclick = ()=>send(v);
+      s.appendChild(b);
+    });
+  }
+  function buildPresets(){
+    const p = $("#presets"); p.innerHTML = "";
+    Object.entries(PRESETS).forEach(([k,v])=>{
+      const b = document.createElement("button");
+      b.innerHTML = `<span>${ICONS[k]||"💬"}</span><span style="font-size:12.5px">${esc(v)}</span>`;
+      b.onclick = ()=>send(v);
+      p.appendChild(b);
+    });
+  }
+  fetch("/api/presets").then(r=>r.json()).then(d=>{ if(d && Object.keys(d).length){PRESETS=d;} })
+    .catch(()=>{}).finally(()=>{ buildSuggest(); buildPresets(); });
+
+  // --- widget prix en direct ---
+  const lookupForm = $("#lookupForm"), symInput = $("#symInput"), quote = $("#quote"), lookupState = $("#lookupState");
+  function fmt(n){ n=Number(n); if(!isFinite(n)) return "—";
+    const abs=Math.abs(n);
+    const d = abs>=1000?0:abs>=1?2:abs>=0.01?4:6;
+    return "$"+n.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d}); }
+  function pick(o, keys){ for(const k of keys){ if(o && o[k]!=null && o[k]!=="") return o[k]; } return null; }
+
+  async function lookup(sym){
+    sym=(sym||"").trim().toUpperCase(); if(!sym) return;
+    lookupState.className="state"; lookupState.textContent="Chargement de "+sym+"…"; quote.classList.remove("show");
+    try{
+      const r = await fetch("/api/coin/"+encodeURIComponent(sym));
+      const j = await r.json();
+      if(!j.ok) throw new Error(j.error||"indisponible");
+      // la structure FreeCryptoAPI : { "symbols":[ {...} ] } ou { "result":[...] } selon la version
+      let d = j.data;
+      let row = null;
+      if(Array.isArray(d)) row = d[0];
+      else if(d && Array.isArray(d.symbols)) row = d.symbols[0];
+      else if(d && Array.isArray(d.result)) row = d.result[0];
+      else if(d && typeof d==="object") row = d;
+      if(!row || typeof row!=="object") throw new Error("Pas de données pour "+sym);
+
+      const price = pick(row,["last","price","Last","close"]);
+      const chg = Number(pick(row,["daily_change_percentage","change","changePercent","daily_change"]));
+      const high = pick(row,["highest","high","24h_high"]);
+      const low  = pick(row,["lowest","low","24h_low"]);
+      const src  = pick(row,["source_exchange","source","exchange","market"]) || "—";
+      const date = pick(row,["date","last_updated","time"]) || "—";
+
+      $("#qSym").textContent = (pick(row,["symbol","Symbol"])||sym);
+      $("#qPrice").textContent = price!=null ? fmt(price) : "—";
+      const chgEl = $("#qChg");
+      if(isFinite(chg)){
+        const up = chg>=0;
+        chgEl.className = "chg " + (up?"up":"down");
+        chgEl.innerHTML = (up?"▲":"▼")+" "+Math.abs(chg).toFixed(2)+"% (24h)";
+        chgEl.style.display="inline-flex";
+      } else chgEl.style.display="none";
+      $("#qHigh").textContent = high!=null?fmt(high):"—";
+      $("#qLow").textContent  = low!=null?fmt(low):"—";
+      $("#qSrc").textContent  = src;
+      $("#qDate").textContent = String(date).replace("T"," ").slice(0,16);
+      quote.classList.add("show");
+      lookupState.textContent="";
+    }catch(err){
+      quote.classList.remove("show");
+      lookupState.className="state err"; lookupState.textContent="⚠️ "+err.message;
+    }
+  }
+  lookupForm.addEventListener("submit", e=>{ e.preventDefault(); lookup(symInput.value); });
+
+  // --- démarrage ---
+  checkHealth().then(ok=>{ if(ok) lookup("BTC"); });
+  input.focus();
+})();
+</script>
+</body>
+</html>

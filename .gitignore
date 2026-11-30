@@ -1,0 +1,30 @@
+# --- Secrets / clés API (ne JAMAIS committer) ---
+.env
+*.env
+!.env.example
+
+# --- Captures locales ---
+captures/
+
+# --- Environnement virtuel Python ---
+.venv/
+venv/
+env/
+
+# --- Caches Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# --- IDE / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# --- Divers ---
+*.log

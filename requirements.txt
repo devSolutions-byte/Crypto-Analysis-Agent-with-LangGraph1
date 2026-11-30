@@ -1,0 +1,7 @@
+langgraph
+langchain-mistralai
+langchain-core
+requests
+python-dotenv
+newsapi-python
+flask
