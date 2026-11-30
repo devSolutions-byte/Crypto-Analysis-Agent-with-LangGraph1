@@ -50,8 +50,8 @@ Le schéma réel est généré dans `graph.png` (visible dans l'interface web).
 
 ### 2. Cloner et installer
 ```bash
-git clone <URL_DU_REPO>
-cd "Crypto Analysis Agent with LangGraph"
+git clone https://github.com/devSolutions-byte/Crypto-Analysis-Agent-with-LangGraph1.git
+cd Crypto-Analysis-Agent-with-LangGraph1
 
 python -m venv .venv
 # Windows
@@ -65,6 +65,9 @@ pip install -r requirements.txt
 ### 3. Configurer les clés
 Copie `.env.example` en `.env` et renseigne tes clés :
 ```bash
+# Windows
+copy .env.example .env
+# macOS / Linux
 cp .env.example .env
 ```
 ```env
@@ -129,6 +132,15 @@ python app.py memory   # démontre la mémoire de conversation
 ## 🛠️ Stack technique
 
 LangGraph · LangChain · Mistral AI · Flask · FreeCryptoAPI · NewsAPI · Python
+
+---
+
+## 🚧 Limites connues
+
+- **Mémoire en RAM** (`MemorySaver`) : l'historique des conversations est perdu au redémarrage. En production, on utiliserait un checkpointer persistant (SQLite ou PostgreSQL).
+- **Plan gratuit NewsAPI** : 100 requêtes par jour, articles avec un léger délai, usage en développement uniquement.
+- **Noms des cryptos** : FreeCryptoAPI ne renvoie que les symboles. Les noms complets affichés par l'agent viennent des connaissances du modèle.
+- **Pas d'évaluation automatique** de la qualité des réponses (piste d'amélioration : jeu de questions de test).
 
 ---
 

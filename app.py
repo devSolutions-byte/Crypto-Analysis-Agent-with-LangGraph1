@@ -1,9 +1,7 @@
-
 import os
 import sys
 import json
 import requests
-from typing import Optional
 from dotenv import load_dotenv
 from newsapi import NewsApiClient
 from langchain_mistralai import ChatMistralAI 
@@ -43,9 +41,13 @@ def crypto_list_tool(limit: int = 25) -> str:
     Returns:
         str: JSON string with a condensed list: [{"symbol": "...", "name": "..."}, ...]
     """
+    limit = max(1, min(limit, 100))  # jamais plus de 100 cryptos
     url = "https://api.freecryptoapi.com/v1/getCryptoList"
     headers = {"Authorization": f"Bearer {FREECRYPTO_TOKEN}"}
-    resp = requests.get(url, headers=headers, timeout=30)
+    try:
+        resp = requests.get(url, headers=headers, timeout=30)
+    except requests.RequestException as e:
+        return json.dumps({"status": False, "error": f"Network error: {e}"})
     try:
         data = resp.json()
     except Exception:
@@ -57,7 +59,7 @@ def crypto_list_tool(limit: int = 25) -> str:
 
     if isinstance(data, list):
         slim = []
-        for item in data[: max(1, limit)]:
+        for item in data[:limit]:
             sym = item.get("symbol") or item.get("Symbol") or item.get("ticker")
             nm = item.get("name") or item.get("Name")
             if sym or nm:
@@ -81,7 +83,10 @@ def crypto_data_tool(symbol: str) -> str:
     url = "https://api.freecryptoapi.com/v1/getData"
     headers = {"Authorization": f"Bearer {FREECRYPTO_TOKEN}"}
     params = {"symbol": symbol.upper().strip()}
-    resp = requests.get(url, headers=headers, params=params, timeout=30)
+    try:
+        resp = requests.get(url, headers=headers, params=params, timeout=30)
+    except requests.RequestException as e:
+        return json.dumps({"status": False, "error": f"Network error: {e}"})
     try:
         data = resp.json()
     except Exception:
@@ -101,6 +106,7 @@ def crypto_news_tool(query: str, max_items: int = 5) -> str:
         str: JSON string with status, totalResults, returned, and a list of
              articles (title, source, url, publishedAt, description).
     """
+    max_items = max(1, min(max_items, 20))  # jamais plus de 20 articles
     newsapi = NewsApiClient(api_key=NEWSAPI_KEY)
     try:
 
@@ -109,7 +115,7 @@ def crypto_news_tool(query: str, max_items: int = 5) -> str:
         return json.dumps({"status": False, "error": str(e)})
 
     articles = []
-    for a in res.get("articles", [])[: max(1, max_items)]:
+    for a in res.get("articles", [])[:max_items]:
         articles.append({
             "title": a.get("title"),
             "source": (a.get("source") or {}).get("name"),

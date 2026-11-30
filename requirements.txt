@@ -1,7 +1,7 @@
-langgraph
-langchain-mistralai
-langchain-core
-requests
-python-dotenv
-newsapi-python
-flask
+langgraph==1.2.24
+langchain-core==1.8.5
+langchain-mistralai==1.2.0
+requests==2.34.2
+python-dotenv==1.2.4
+newsapi-python==0.2.7
+flask==3.1.3
